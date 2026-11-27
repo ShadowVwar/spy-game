@@ -83,8 +83,11 @@ h1{text-shadow:0 0 28px rgba(167,139,250,.55)}
 <canvas id="cv" width="1000" height="700"></canvas>
 <div id="ui" class="cd"></div>
 <div id="chat" class="cd"><div id="cl" style="max-height:110px;overflow:auto;font-size:14px"></div><input id="ci" maxlength="80" placeholder="اكتب رسالة واضغط Enter"></div>
+<button id="lv" class="g">خروج من الغرفة</button>
 </div>
 <script>
+const UID=(()=>{let u='';try{u=localStorage.getItem('spyUid');if(!u){u=Math.random().toString(36).slice(2,12);localStorage.setItem('spyUid',u)}}catch(e){u=Math.random().toString(36).slice(2,12)}return u+(new URLSearchParams(location.search).get('t')||'')})();
+let curCode='';
 const COL=['#e11d48','#2563eb','#16a34a','#d97706','#9333ea','#0891b2','#db2777','#65a30d'];
 const PAIRS=[["تفاحة","كمثرى"],["قطة","نمر"],["سيارة","حافلة"],["بيت","خيمة"],["قلم","فرشاة"],["شمس","قمر"],["كرسي","طاولة"],["سمكة","حوت"],["ساعة","بوصلة"],["وردة","شجرة"],["جبل","بركان"],["طائرة","صاروخ"],["موز","هلال"],["كلب","ذئب"],["قهوة","شاي"],["بحر","نهر"],["قلعة","قصر"],["جمل","زرافة"],["حذاء","جورب"],["نظارة","منظار"],["بيضة","كرة"],["هاتف","حاسوب"],["كعكة","خبز"],["ملعقة","شوكة"],["مفتاح","قفل"],["تاج","قبعة"],["فراشة","نحلة"],["سفينة","غواصة"],["نار","شمعة"],["مظلة","مظلة هبوط"]];
 const $=id=>document.getElementById(id);
@@ -96,26 +99,29 @@ function boom(){const E=['🎉','✨','🎨','🕵️','⭐'];for(let i=0;i<36;i
 (function(){const e=['🎨','🕵️','✏️','❓','🔍','⭐','🖋️'];for(let i=0;i<14;i++){const x=document.createElement('span');x.className='fp';x.textContent=e[i%7];x.style.left=(i*7.3)%100+'vw';x.style.animationDuration=(22+i*3)+'s';x.style.animationDelay=(-i*4)+'s';document.body.appendChild(x)}try{$('nm').value=localStorage.getItem('spyName')||''}catch(e){}})();
 const ctx=$('cv').getContext('2d');
 function rnd(a){return a[Math.floor(Math.random()*a.length)]}
-function nrm(s){return String(s||'').trim().replace(/[\u064B-\u065F]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه')}
+function nrm(s){return String(s||'').toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/\s+/g,'').replace(/^ال/,'')}
+function lev(a,b){const m=[];for(let i=0;i<=a.length;i++)m[i]=[i];for(let j=1;j<=b.length;j++)m[0][j]=j;for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)m[i][j]=Math.min(m[i-1][j]+1,m[i][j-1]+1,m[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return m[a.length][b.length]}
+function same(a,b){a=nrm(a);b=nrm(b);if(!a)return false;if(a===b)return true;const L=Math.max(a.length,b.length);return L>=4&&lev(a,b)<=(L>=8?2:1)}
 function idx(id){return S.players.findIndex(p=>p.i===id)}
 function nameOf(id){const p=S.players.find(p=>p.i===id);return p?p.n:'؟'}
 function line(p,c){ctx.strokeStyle=c;ctx.lineWidth=9;ctx.shadowColor='rgba(0,0,0,.25)';ctx.shadowBlur=3;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();for(let i=0;i<p.length;i+=2){i?ctx.lineTo(p[i],p[i+1]):ctx.moveTo(p[i],p[i+1])}if(p.length===2)ctx.lineTo(p[0]+.1,p[1]);ctx.stroke()}
 function redraw(){ctx.clearRect(0,0,1000,700);strokes.forEach(s=>line(s.p,COL[s.c%8]));if(cur&&cur.length>1)line(cur,COL[Math.max(0,idx(myId))%8])}
 // ---------- host logic ----------
-function pub(){const pl=H.pl;room.emit('state',{phase:H.phase,players:pl.map(p=>({i:p.id,n:p.name})),cur:H.order[H.turn%Math.max(1,H.order.length)]||null,turn:H.turn,total:H.order.length*H.rounds,rd:H.rounds,sc:H.sc,gn:Object.keys(H.gone),vc:Object.keys(H.votes).length,sp:(H.phase==='guess'||H.phase==='result')?H.spy:null,res:H.res||null})}
-function startGame(){const pl=H.pl;if(pl.length<3)return;let pr=rnd(PAIRS).slice();if(Math.random()<.5)pr.reverse();H.words=pr;H.spy=rnd(pl).id;H.order=pl.map(p=>p.id).sort(()=>Math.random()-.5);H.turn=0;H.votes={};H.res=null;H.gone={};H.phase='draw';pl.forEach(p=>room.emit('word',{to:p.id,w:p.id===H.spy?pr[1]:pr[0]}));pub();timer()}
+function pub(){const pl=H.pl;try{const c=Object.assign({},H);delete c.t;localStorage.setItem('spyH',JSON.stringify({code:curCode,H:c}))}catch(e){}room.emit('state',{phase:H.phase,players:pl.map(p=>({i:p.id,n:p.name})),cur:H.order[H.turn%Math.max(1,H.order.length)]||null,turn:H.turn,total:H.order.length*H.rounds,rd:H.rounds,sc:H.sc,gn:Object.keys(H.gone),vd:Object.keys(H.votes),vc:Object.keys(H.votes).length,sp:(H.phase==='guess'||H.phase==='result')?H.spy:null,res:H.res||null})}
+function startGame(){const pl=H.pl;if(pl.length<3)return;let pr=rnd(PAIRS).slice();if(Math.random()<.5)pr.reverse();H.words=pr;H.spy=rnd(pl).id;H.order=pl.map(p=>p.id).sort(()=>Math.random()-.5);H.turn=0;H.votes={};H.res=null;H.gone={};H.strokes=[];H.phase='draw';pl.forEach(p=>room.emit('word',{to:p.id,w:p.id===H.spy?pr[1]:pr[0]}));pub();timer()}
 function timer(){clearTimeout(H.t);const t=H.turn;H.t=setTimeout(()=>adv(t),H.gone[H.order[t%H.order.length]]?800:34000)}
 function adv(t){if(H.phase!=='draw'||H.turn!==t)return;H.turn++;if(H.turn>=H.order.length*H.rounds){H.phase='vote';H.votes={};clearTimeout(H.t);H.t=setTimeout(()=>{if(H.phase==='vote')tally()},60000)}else timer();pub()}
-function finish(g){const caught=H.acc===H.spy;H.res={spy:H.spy,acc:H.acc,caught,wm:H.words[0],ws:H.words[1],g:g||'',sw:!caught||nrm(g)===nrm(H.words[0])};clearTimeout(H.t);const r=H.res;H.pl.forEach(p=>{if(r.sw?p.id===H.spy:p.id!==H.spy)H.sc[p.id]=(H.sc[p.id]||0)+(r.sw?3:1)});H.phase='result';pub()}
+function finish(g){const caught=H.acc===H.spy;H.res={spy:H.spy,acc:H.acc,caught,wm:H.words[0],ws:H.words[1],g:g||'',sw:!caught||same(g,H.words[0])};clearTimeout(H.t);const r=H.res;H.pl.forEach(p=>{if(r.sw?p.id===H.spy:p.id!==H.spy)H.sc[p.id]=(H.sc[p.id]||0)+(r.sw?3:1)});H.phase='result';pub()}
 function tally(){const c={};Object.values(H.votes).forEach(v=>c[v]=(c[v]||0)+1);const m=Math.max(...Object.values(c));const top=Object.keys(c).filter(k=>c[k]===m);H.acc=top.length===1?top[0]:null;if(H.acc===H.spy){H.phase='guess';clearTimeout(H.t);H.t=setTimeout(()=>{if(H.phase==='guess')finish('')},30000);pub()}else finish('')}
 function hostAct(m){const d=m.data||{},pl=H.pl;
-if(d.t==='join'&&H.phase==='lobby'&&!pl.find(p=>p.id===m.peer)&&pl.length<8){{const n0=String(d.n||'').trim().slice(0,12);if(n0.length<2)return;let nn=n0,k=2;while(pl.find(p=>p.name===nn))nn=n0+' '+k++;pl.push({id:m.peer,name:nn});pub()}}
+if(d.t==='join'&&pl.find(p=>p.id===m.peer)){delete H.gone[m.peer];pub();if(H.phase!=='lobby'){room.emit('word',{to:m.peer,w:m.peer===H.spy?H.words[1]:H.words[0]});room.emit('strokes',{to:m.peer,list:H.strokes||[]})}}
+else if(d.t==='join'&&H.phase==='lobby'&&pl.length<8){{const n0=String(d.n||'').trim().slice(0,12);if(n0.length<2)return;let nn=n0,k=2;while(pl.find(p=>p.name===nn))nn=n0+' '+k++;pl.push({id:m.peer,name:nn});pub()}}
 else if(d.t==='done'&&H.phase==='draw'&&m.peer===H.order[H.turn%H.order.length])adv(H.turn);
 else if(d.t==='vote'&&H.phase==='vote'&&pl.find(p=>p.id===m.peer)&&d.f!==m.peer&&pl.find(p=>p.id===d.f)){H.votes[m.peer]=d.f;if(pl.filter(p=>!H.gone[p.id]).every(p=>H.votes[p.id]))tally();else pub()}
 else if(d.t==='guess'&&H.phase==='guess'&&m.peer===H.spy)finish(String(d.g||'').slice(0,30));
 else if(d.t==='leave'){if(H.phase==='lobby'){H.pl=H.pl.filter(p=>p.id!==m.peer);pub()}else{H.gone[m.peer]=1;if(H.phase==='draw'&&m.peer===H.order[H.turn%H.order.length])adv(H.turn);else if(H.phase==='vote'&&H.pl.filter(p=>!H.gone[p.id]).every(p=>H.votes[p.id]))tally();else if(H.phase==='guess'&&m.peer===H.spy)finish('');else pub()}}}
 // ---------- client ----------
-function onState(m){if(!hostPeer)hostPeer=m.peer;if(m.peer!==hostPeer)return;if(cur&&S.cur===myId&&!sent)flush();const prev=S.phase,pt=S.turn;S=m.data;if(S.phase==='draw'&&S.cur===myId&&(prev!=='draw'||pt!==S.turn)){ink=INK;sent=false;cur=null;sfx(880,.25)}if(S.phase==='result'&&prev!=='result'){sfx(S.res.sw?392:659,.5);boom()}
+function onState(m){if(!hostPeer)hostPeer=m.peer;if(m.peer!==hostPeer)return;if(cur&&S.cur===myId&&!sent)flush();const prev=S.phase,pt=S.turn;S=m.data;if(S.vd&&S.vd.includes(myId))voted=true;if(S.phase==='draw'&&S.cur===myId&&(prev!=='draw'||pt!==S.turn)){ink=INK;sent=false;cur=null;sfx(880,.25)}if(S.phase==='result'&&prev!=='result'){sfx(S.res.sw?392:659,.5);boom()}
 if(S.phase==='draw'&&prev!=='draw'){strokes=[];voted=false;drawn=-1}
 if(S.phase==='lobby'){strokes=[];myWord=null;voted=false;drawn=-1}
 if(S.phase==='draw'&&(prev!=='draw'||pt!==S.turn)){tl=30;clearInterval(iv);iv=setInterval(()=>{tl=Math.max(0,tl-1);const e=$('tl');if(e)e.textContent=tl;const f=$('bf');if(f)f.style.width=(tl/30*100)+'%'},1000)}
@@ -149,29 +155,38 @@ cvs.onpointerdown=e=>{if(canDraw()){cvs.setPointerCapture(e.pointerId);cur=pt(e)
 cvs.onpointermove=e=>{if(!cur||!canDraw())return;const p=pt(e),n=cur.length,d=Math.hypot(p[0]-cur[n-2],p[1]-cur[n-1]);if(d>10&&n<200){cur.push(p[0],p[1]);ink=Math.max(0,ink-d);redraw();inkUI();if(ink<=0)endTurn()}};
 cvs.onpointerup=cvs.onpointercancel=()=>{if(cur)flush()};
 // ---------- connect ----------
+function loadH(code){let h={pl:[],order:[],turn:0,votes:{},phase:'lobby',words:[],spy:null,rounds:2,sc:{},gone:{},strokes:[]};try{const x=JSON.parse(localStorage.getItem('spyH')||'null');if(x&&x.code===code&&x.H&&x.H.pl)h=Object.assign(h,x.H)}catch(e){}return h}
+function resume(){if(H.phase==='draw')timer();else if(H.phase==='vote')H.t=setTimeout(()=>{if(H.phase==='vote')tally()},60000);else if(H.phase==='guess')H.t=setTimeout(()=>{if(H.phase==='guess')finish('')},30000)}
+function leave(){try{localStorage.removeItem('spySess');localStorage.removeItem('spyH')}catch(e){}try{room&&room.close&&room.close()}catch(e){}location.reload()}
 function makeRoom(code,host){return new Promise((res,rej)=>{
-const hs={};let me=null;
-const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
-const api={on(t,f){(hs[t]=hs[t]||[]).push(f)},emit(t,d){if(ws.readyState===1)ws.send(JSON.stringify({topic:t,data:d}));return Promise.resolve()}};
+const hs={};let ws=null,first=true,dead=false;
+const api={onre:null,on(t,f){(hs[t]=hs[t]||[]).push(f)},emit(t,d){if(ws&&ws.readyState===1)ws.send(JSON.stringify({topic:t,data:d}));return Promise.resolve()},close(){dead=true;try{ws.close()}catch(e){}}};
 if(host){const wl=async()=>{try{await navigator.wakeLock.request('screen')}catch(e){}};wl();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')wl()})}
-ws.onopen=()=>ws.send(JSON.stringify({join:code}));
+const to=setTimeout(()=>{if(first){first=false;dead=true;try{ws.close()}catch(e){}rej(new Error('انتهت المهلة'))}},60000);
+function open(){ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
+ws.onopen=()=>ws.send(JSON.stringify({join:code,uid:UID,host:host}));
 ws.onmessage=e=>{const m=JSON.parse(e.data);
-if(m.sys==='joined'){if(m.host!==host){ws.close();rej(new Error(host?'الكود مستخدم':'الغرفة غير موجودة'));return}me=m.id;res(api);return}
-(hs[m.topic]||[]).forEach(f=>f({topic:m.topic,data:m.data,peer:m.peer,isMe:m.peer===me,sameTab:m.peer===me}))};
-ws.onerror=()=>rej(new Error('تعذر الوصول للسيرفر'));
-setTimeout(()=>rej(new Error('انتهت المهلة')),60000)})}
-async function enter(code,host){$('msg').textContent='جارٍ الاتصال...';myName=($('nm').value||'').trim();if(myName.length<2){$('msg').textContent='اكتب اسمك أولاً (حرفان على الأقل) لتتمكن من الدخول.';$('nm').focus();return}try{localStorage.setItem('spyName',myName)}catch(e){}try{room=await makeRoom(code,host)}catch(e){$('msg').textContent='تعذر الاتصال بالغرفة ('+(e&&(e.type||e.message)||'خطأ')+'). تأكد أن المضيف أنشأ الغرفة وأن الكود صحيح.';return}
-isHost=host;if(host)H={pl:[],order:[],turn:0,votes:{},phase:'lobby',words:[],spy:null,rounds:2,sc:{},gone:{}};
+if(m.sys==='joined'){if(first){first=false;clearTimeout(to);res(api)}else{if(api.onre)api.onre()}return}
+if(m.sys==='denied'){if(first){first=false;dead=true;clearTimeout(to);ws.close();rej(new Error(m.why==='taken'?'الكود مستخدم':'الغرفة غير موجودة'))}return}
+(hs[m.topic]||[]).forEach(f=>f({topic:m.topic,data:m.data,peer:m.peer,isMe:m.peer===UID,sameTab:m.peer===UID}))};
+ws.onerror=()=>{};
+ws.onclose=()=>{if(dead)return;if(first){first=false;clearTimeout(to);rej(new Error('تعذر الوصول للسيرفر'));return}$('msg').textContent='انقطع الاتصال... جارٍ إعادة المحاولة';setTimeout(open,1500)}}
+open()})}
+async function enter(code,host){$('msg').textContent='جارٍ الاتصال...';myName=($('nm').value||'').trim();if(myName.length<2){$('msg').textContent='اكتب اسمك أولاً (حرفان على الأقل) لتتمكن من الدخول.';$('nm').focus();return false}try{localStorage.setItem('spyName',myName)}catch(e){}try{room=await makeRoom(code,host)}catch(e){$('msg').textContent='تعذر الاتصال بالغرفة ('+(e&&(e.type||e.message)||'خطأ')+'). تأكد أن المضيف أنشأ الغرفة وأن الكود صحيح.';return false}
+isHost=host;curCode=code;myId=UID;if(host){H=loadH(code);resume()}
 room.on('state',onState);
 room.on('chat',m=>{const d=m.data||{},l=document.createElement('div');l.textContent=String(d.n||'؟').slice(0,12)+': '+String(d.t||'').slice(0,80);$('cl').appendChild(l);$('cl').scrollTop=1e5});
 $('ci').onkeydown=e=>{const v=$('ci').value.trim();if(e.key==='Enter'&&v){room.emit('chat',{n:myName,t:v});$('ci').value=''}};
 room.on('word',m=>{const d=m.data||{};if(d.to===myId){myWord=d.w;render()}});
 room.on('stroke',m=>{const d=m.data||{};if(Array.isArray(d.p)&&d.p.length<=420){strokes.push({c:d.c|0,p:d.p.map(Number)});redraw()}});
+if(isHost)room.on('stroke',m=>{const d=m.data||{};if(Array.isArray(d.p)&&H)H.strokes.push({c:d.c|0,p:d.p})});
+room.on('strokes',m=>{const d=m.data||{};if(d.to===myId&&Array.isArray(d.list)){strokes=d.list.map(x=>({c:x.c|0,p:x.p.map(Number)}));redraw()}});
 room.on('act',m=>{if(m.isMe&&m.sameTab&&!myId&&(m.data||{}).t==='join')myId=m.peer;if(isHost)hostAct(m)});
 $('home').hidden=true;$('game').hidden=false;$('rc').textContent=code;$('msg').textContent='';
 if(host)hostPeer=null;
-await room.emit('act',{t:'join',n:myName});render()}
+await room.emit('act',{t:'join',n:myName});try{localStorage.setItem('spySess',JSON.stringify({code,host,name:myName,t:Date.now()}))}catch(e){}$('lv').onclick=leave;room.onre=()=>{$('msg').textContent='';room.emit('act',{t:'join',n:myName});if(isHost&&H)pub()};render();return true}
 $('cr').onclick=()=>enter(String(1000+Math.floor(Math.random()*9000)),true);
 $('jn').onclick=()=>{const c=$('cd').value.trim().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));if(/^\d{4}$/.test(c))enter(c,false);else $('msg').textContent='اكتب كود من 4 أرقام.'};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+(async function(){try{const x=JSON.parse(localStorage.getItem('spySess')||'null');if(x&&Date.now()-x.t<216e5){$('nm').value=x.name;$('msg').textContent='جارٍ العودة إلى الغرفة...';for(let i=0;i<8;i++){if(await enter(x.code,x.host))return;await new Promise(r=>setTimeout(r,4000))}try{localStorage.removeItem('spySess')}catch(e){}$('msg').textContent='تعذرت العودة للغرفة. أنشئ غرفة جديدة أو ادخل بكود.'}}catch(e){}})();
 </script></main></body></html>
