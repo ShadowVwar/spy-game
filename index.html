@@ -86,8 +86,16 @@ h1{text-shadow:0 0 28px rgba(167,139,250,.55)}
 <button id="lv" class="g">خروج من الغرفة</button>
 </div>
 <script>
-const UID=(()=>{let u='';try{u=localStorage.getItem('spyUid');if(!u){u=Math.random().toString(36).slice(2,12);localStorage.setItem('spyUid',u)}}catch(e){u=Math.random().toString(36).slice(2,12)}return u+(new URLSearchParams(location.search).get('t')||'')})();
-let curCode='';
+let UID='',useLocal=false,curCode='';
+const gs=k=>{try{const v=sessionStorage.getItem(k);if(v!==null)return v;return useLocal?localStorage.getItem(k):null}catch(e){return null}};
+const ss=(k,v)=>{try{sessionStorage.setItem(k,v)}catch(e){}try{localStorage.setItem(k,v)}catch(e){}};
+const rs=k=>{try{sessionStorage.removeItem(k)}catch(e){}try{localStorage.removeItem(k)}catch(e){}};
+const bc=('BroadcastChannel' in window)?new BroadcastChannel('spy-tabs'):null;
+if(bc)bc.onmessage=e=>{if(e.data==='ping')bc.postMessage('busy')};
+const ready=(async()=>{let u=null;try{u=sessionStorage.getItem('spyUid')}catch(e){}
+if(!u){let busy=false;if(bc){const f=e=>{if(e.data==='busy')busy=true};bc.addEventListener('message',f);bc.postMessage('ping');await new Promise(r=>setTimeout(r,250));bc.removeEventListener('message',f)}
+if(!busy){useLocal=true;try{u=localStorage.getItem('spyUid')}catch(e){}}}
+if(!u)u=Math.random().toString(36).slice(2,12);UID=u+(new URLSearchParams(location.search).get('t')||'');ss('spyUid',u)})();
 const COL=['#e11d48','#2563eb','#16a34a','#d97706','#9333ea','#0891b2','#db2777','#65a30d'];
 const PAIRS=[["تفاحة","كمثرى"],["قطة","نمر"],["سيارة","حافلة"],["بيت","خيمة"],["قلم","فرشاة"],["شمس","قمر"],["كرسي","طاولة"],["سمكة","حوت"],["ساعة","بوصلة"],["وردة","شجرة"],["جبل","بركان"],["طائرة","صاروخ"],["موز","هلال"],["كلب","ذئب"],["قهوة","شاي"],["بحر","نهر"],["قلعة","قصر"],["جمل","زرافة"],["حذاء","جورب"],["نظارة","منظار"],["بيضة","كرة"],["هاتف","حاسوب"],["كعكة","خبز"],["ملعقة","شوكة"],["مفتاح","قفل"],["تاج","قبعة"],["فراشة","نحلة"],["سفينة","غواصة"],["نار","شمعة"],["مظلة","مظلة هبوط"]];
 const $=id=>document.getElementById(id);
@@ -107,7 +115,7 @@ function nameOf(id){const p=S.players.find(p=>p.i===id);return p?p.n:'؟'}
 function line(p,c){ctx.strokeStyle=c;ctx.lineWidth=9;ctx.shadowColor='rgba(0,0,0,.25)';ctx.shadowBlur=3;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();for(let i=0;i<p.length;i+=2){i?ctx.lineTo(p[i],p[i+1]):ctx.moveTo(p[i],p[i+1])}if(p.length===2)ctx.lineTo(p[0]+.1,p[1]);ctx.stroke()}
 function redraw(){ctx.clearRect(0,0,1000,700);strokes.forEach(s=>line(s.p,COL[s.c%8]));if(cur&&cur.length>1)line(cur,COL[Math.max(0,idx(myId))%8])}
 // ---------- host logic ----------
-function pub(){const pl=H.pl;try{const c=Object.assign({},H);delete c.t;localStorage.setItem('spyH',JSON.stringify({code:curCode,H:c}))}catch(e){}room.emit('state',{phase:H.phase,players:pl.map(p=>({i:p.id,n:p.name})),cur:H.order[H.turn%Math.max(1,H.order.length)]||null,turn:H.turn,total:H.order.length*H.rounds,rd:H.rounds,sc:H.sc,gn:Object.keys(H.gone),vd:Object.keys(H.votes),vc:Object.keys(H.votes).length,sp:(H.phase==='guess'||H.phase==='result')?H.spy:null,res:H.res||null})}
+function pub(){const pl=H.pl;try{const c=Object.assign({},H);delete c.t;ss('spyH',JSON.stringify({code:curCode,H:c}))}catch(e){}room.emit('state',{phase:H.phase,players:pl.map(p=>({i:p.id,n:p.name})),cur:H.order[H.turn%Math.max(1,H.order.length)]||null,turn:H.turn,total:H.order.length*H.rounds,rd:H.rounds,sc:H.sc,gn:Object.keys(H.gone),vd:Object.keys(H.votes),vc:Object.keys(H.votes).length,sp:(H.phase==='guess'||H.phase==='result')?H.spy:null,res:H.res||null})}
 function startGame(){const pl=H.pl;if(pl.length<3)return;let pr=rnd(PAIRS).slice();if(Math.random()<.5)pr.reverse();H.words=pr;H.spy=rnd(pl).id;H.order=pl.map(p=>p.id).sort(()=>Math.random()-.5);H.turn=0;H.votes={};H.res=null;H.gone={};H.strokes=[];H.phase='draw';pl.forEach(p=>room.emit('word',{to:p.id,w:p.id===H.spy?pr[1]:pr[0]}));pub();timer()}
 function timer(){clearTimeout(H.t);const t=H.turn;H.t=setTimeout(()=>adv(t),H.gone[H.order[t%H.order.length]]?800:34000)}
 function adv(t){if(H.phase!=='draw'||H.turn!==t)return;H.turn++;if(H.turn>=H.order.length*H.rounds){H.phase='vote';H.votes={};clearTimeout(H.t);H.t=setTimeout(()=>{if(H.phase==='vote')tally()},60000)}else timer();pub()}
@@ -155,9 +163,9 @@ cvs.onpointerdown=e=>{if(canDraw()){cvs.setPointerCapture(e.pointerId);cur=pt(e)
 cvs.onpointermove=e=>{if(!cur||!canDraw())return;const p=pt(e),n=cur.length,d=Math.hypot(p[0]-cur[n-2],p[1]-cur[n-1]);if(d>10&&n<200){cur.push(p[0],p[1]);ink=Math.max(0,ink-d);redraw();inkUI();if(ink<=0)endTurn()}};
 cvs.onpointerup=cvs.onpointercancel=()=>{if(cur)flush()};
 // ---------- connect ----------
-function loadH(code){let h={pl:[],order:[],turn:0,votes:{},phase:'lobby',words:[],spy:null,rounds:2,sc:{},gone:{},strokes:[]};try{const x=JSON.parse(localStorage.getItem('spyH')||'null');if(x&&x.code===code&&x.H&&x.H.pl)h=Object.assign(h,x.H)}catch(e){}return h}
+function loadH(code){let h={pl:[],order:[],turn:0,votes:{},phase:'lobby',words:[],spy:null,rounds:2,sc:{},gone:{},strokes:[]};try{const x=JSON.parse(gs('spyH')||'null');if(x&&x.code===code&&x.H&&x.H.pl)h=Object.assign(h,x.H)}catch(e){}return h}
 function resume(){if(H.phase==='draw')timer();else if(H.phase==='vote')H.t=setTimeout(()=>{if(H.phase==='vote')tally()},60000);else if(H.phase==='guess')H.t=setTimeout(()=>{if(H.phase==='guess')finish('')},30000)}
-function leave(){try{localStorage.removeItem('spySess');localStorage.removeItem('spyH')}catch(e){}try{room&&room.close&&room.close()}catch(e){}location.reload()}
+function leave(){rs('spySess');rs('spyH');try{room&&room.close&&room.close()}catch(e){}location.reload()}
 function makeRoom(code,host){return new Promise((res,rej)=>{
 const hs={};let ws=null,first=true,dead=false;
 const api={onre:null,on(t,f){(hs[t]=hs[t]||[]).push(f)},emit(t,d){if(ws&&ws.readyState===1)ws.send(JSON.stringify({topic:t,data:d}));return Promise.resolve()},close(){dead=true;try{ws.close()}catch(e){}}};
@@ -172,7 +180,7 @@ if(m.sys==='denied'){if(first){first=false;dead=true;clearTimeout(to);ws.close()
 ws.onerror=()=>{};
 ws.onclose=()=>{if(dead)return;if(first){first=false;clearTimeout(to);rej(new Error('تعذر الوصول للسيرفر'));return}$('msg').textContent='انقطع الاتصال... جارٍ إعادة المحاولة';setTimeout(open,1500)}}
 open()})}
-async function enter(code,host){$('msg').textContent='جارٍ الاتصال...';myName=($('nm').value||'').trim();if(myName.length<2){$('msg').textContent='اكتب اسمك أولاً (حرفان على الأقل) لتتمكن من الدخول.';$('nm').focus();return false}try{localStorage.setItem('spyName',myName)}catch(e){}try{room=await makeRoom(code,host)}catch(e){$('msg').textContent='تعذر الاتصال بالغرفة ('+(e&&(e.type||e.message)||'خطأ')+'). تأكد أن المضيف أنشأ الغرفة وأن الكود صحيح.';return false}
+async function enter(code,host){$('msg').textContent='جارٍ الاتصال...';await ready;myName=($('nm').value||'').trim();if(myName.length<2){$('msg').textContent='اكتب اسمك أولاً (حرفان على الأقل) لتتمكن من الدخول.';$('nm').focus();return false}try{localStorage.setItem('spyName',myName)}catch(e){}try{room=await makeRoom(code,host)}catch(e){$('msg').textContent='تعذر الاتصال بالغرفة ('+(e&&(e.type||e.message)||'خطأ')+'). تأكد أن المضيف أنشأ الغرفة وأن الكود صحيح.';return false}
 isHost=host;curCode=code;myId=UID;if(host){H=loadH(code);resume()}
 room.on('state',onState);
 room.on('chat',m=>{const d=m.data||{},l=document.createElement('div');l.textContent=String(d.n||'؟').slice(0,12)+': '+String(d.t||'').slice(0,80);$('cl').appendChild(l);$('cl').scrollTop=1e5});
@@ -184,9 +192,9 @@ room.on('strokes',m=>{const d=m.data||{};if(d.to===myId&&Array.isArray(d.list)){
 room.on('act',m=>{if(m.isMe&&m.sameTab&&!myId&&(m.data||{}).t==='join')myId=m.peer;if(isHost)hostAct(m)});
 $('home').hidden=true;$('game').hidden=false;$('rc').textContent=code;$('msg').textContent='';
 if(host)hostPeer=null;
-await room.emit('act',{t:'join',n:myName});try{localStorage.setItem('spySess',JSON.stringify({code,host,name:myName,t:Date.now()}))}catch(e){}$('lv').onclick=leave;room.onre=()=>{$('msg').textContent='';room.emit('act',{t:'join',n:myName});if(isHost&&H)pub()};render();return true}
+await room.emit('act',{t:'join',n:myName});ss('spySess',JSON.stringify({code,host,name:myName,t:Date.now()}));$('lv').onclick=leave;room.onre=()=>{$('msg').textContent='';room.emit('act',{t:'join',n:myName});if(isHost&&H)pub()};render();return true}
 $('cr').onclick=()=>enter(String(1000+Math.floor(Math.random()*9000)),true);
 $('jn').onclick=()=>{const c=$('cd').value.trim().replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));if(/^\d{4}$/.test(c))enter(c,false);else $('msg').textContent='اكتب كود من 4 أرقام.'};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
-(async function(){try{const x=JSON.parse(localStorage.getItem('spySess')||'null');if(x&&Date.now()-x.t<216e5){$('nm').value=x.name;$('msg').textContent='جارٍ العودة إلى الغرفة...';for(let i=0;i<8;i++){if(await enter(x.code,x.host))return;await new Promise(r=>setTimeout(r,4000))}try{localStorage.removeItem('spySess')}catch(e){}$('msg').textContent='تعذرت العودة للغرفة. أنشئ غرفة جديدة أو ادخل بكود.'}}catch(e){}})();
+(async function(){try{await ready;const x=JSON.parse(gs('spySess')||'null');if(x&&Date.now()-x.t<216e5){$('nm').value=x.name;$('msg').textContent='جارٍ العودة إلى الغرفة...';for(let i=0;i<8;i++){if(await enter(x.code,x.host))return;await new Promise(r=>setTimeout(r,4000))}rs('spySess');$('msg').textContent='تعذرت العودة للغرفة. أنشئ غرفة جديدة أو ادخل بكود.'}}catch(e){}})();
 </script></main></body></html>
