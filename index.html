@@ -86,16 +86,11 @@ h1{text-shadow:0 0 28px rgba(167,139,250,.55)}
 <button id="lv" class="g">خروج من الغرفة</button>
 </div>
 <script>
-let UID='',useLocal=false,curCode='';
-const gs=k=>{try{const v=sessionStorage.getItem(k);if(v!==null)return v;return useLocal?localStorage.getItem(k):null}catch(e){return null}};
-const ss=(k,v)=>{try{sessionStorage.setItem(k,v)}catch(e){}try{localStorage.setItem(k,v)}catch(e){}};
-const rs=k=>{try{sessionStorage.removeItem(k)}catch(e){}try{localStorage.removeItem(k)}catch(e){}};
-const bc=('BroadcastChannel' in window)?new BroadcastChannel('spy-tabs'):null;
-if(bc)bc.onmessage=e=>{if(e.data==='ping')bc.postMessage('busy')};
-const ready=(async()=>{let u=null;try{u=sessionStorage.getItem('spyUid')}catch(e){}
-if(!u){let busy=false;if(bc){const f=e=>{if(e.data==='busy')busy=true};bc.addEventListener('message',f);bc.postMessage('ping');await new Promise(r=>setTimeout(r,250));bc.removeEventListener('message',f)}
-if(!busy){useLocal=true;try{u=localStorage.getItem('spyUid')}catch(e){}}}
-if(!u)u=Math.random().toString(36).slice(2,12);UID=u+(new URLSearchParams(location.search).get('t')||'');ss('spyUid',u)})();
+let UID='',curCode='';
+const gs=k=>{try{return sessionStorage.getItem(k)}catch(e){return null}};
+const ss=(k,v)=>{try{sessionStorage.setItem(k,v)}catch(e){}};
+const rs=k=>{try{sessionStorage.removeItem(k)}catch(e){}};
+const ready=Promise.resolve().then(()=>{let u=gs('spyUid');if(!u)u=Math.random().toString(36).slice(2,12);UID=u+(new URLSearchParams(location.search).get('t')||'');ss('spyUid',u)});
 const COL=['#e11d48','#2563eb','#16a34a','#d97706','#9333ea','#0891b2','#db2777','#65a30d'];
 const PAIRS=[["تفاحة","كمثرى"],["قطة","نمر"],["سيارة","حافلة"],["بيت","خيمة"],["قلم","فرشاة"],["شمس","قمر"],["كرسي","طاولة"],["سمكة","حوت"],["ساعة","بوصلة"],["وردة","شجرة"],["جبل","بركان"],["طائرة","صاروخ"],["موز","هلال"],["كلب","ذئب"],["قهوة","شاي"],["بحر","نهر"],["قلعة","قصر"],["جمل","زرافة"],["حذاء","جورب"],["نظارة","منظار"],["بيضة","كرة"],["هاتف","حاسوب"],["كعكة","خبز"],["ملعقة","شوكة"],["مفتاح","قفل"],["تاج","قبعة"],["فراشة","نحلة"],["سفينة","غواصة"],["نار","شمعة"],["مظلة","مظلة هبوط"]];
 const $=id=>document.getElementById(id);
